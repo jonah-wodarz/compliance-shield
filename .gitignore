@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+# Local-only notes and personal files
+private/
+*.tsbuildinfo
