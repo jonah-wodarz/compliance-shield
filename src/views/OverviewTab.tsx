@@ -1,18 +1,25 @@
+import { useState } from "react";
 import { formatEuro } from "../domain/format";
+import { canAddSubcontractor, PLAN_INFO, type Plan } from "../domain/plans";
 import { PROOF_INFO } from "../domain/proofTypes";
 import { EXPIRING_WINDOW_DAYS, TAX_WITHHOLDING_RATE } from "../domain/rules";
 import { PROOF_TYPES } from "../domain/types";
 import { ProofChip, ReleasePill } from "../components/Status";
+import { AddSubDialog } from "./AddSubDialog";
 import type { SubView } from "./Dashboard";
 
 interface Props {
   views: SubView[];
+  plan: Plan;
   today: string;
   onOpen: (subId: string) => void;
   onRequest: (subId: string) => void;
 }
 
-export function OverviewTab({ views, today, onOpen, onRequest }: Props) {
+export function OverviewTab({ views, plan, today, onOpen, onRequest }: Props) {
+  const [adding, setAdding] = useState(false);
+  const limit = PLAN_INFO[plan].slotLimit;
+  const canAdd = canAddSubcontractor(plan, views.length);
   const openInvoices = views.flatMap((v) => v.openInvoices.map((inv) => ({ inv, v })));
   const blocked = openInvoices.filter(({ v }) => !v.decision.released);
   const ready = openInvoices.filter(({ v }) => v.decision.released);
@@ -23,11 +30,22 @@ export function OverviewTab({ views, today, onOpen, onRequest }: Props) {
   return (
     <>
       <div className="kpis">
-        <Kpi label="Active subcontractors" value={String(views.length)} />
+        {limit === null ? (
+          <Kpi label="Active subcontractors" value={String(views.length)} sub="unlimited slots (Pro)" />
+        ) : (
+          <Kpi label="Subcontractor slots" value={`${views.length} / ${limit}`} sub="Basic plan · Pro: unlimited" />
+        )}
         <Kpi label="Payments ready to release" value={String(ready.length)} tone="ok" />
         <Kpi label="Payments blocked" value={String(blocked.length)} sub={`${formatEuro(onHold)} on hold`} tone={blocked.length ? "bad" : undefined} />
         <Kpi label="Tax liability at stake" value={formatEuro(taxRisk)} sub="15 % of blocked payments (§ 48b EStG)" tone={taxRisk ? "bad" : "ok"} />
-        <Kpi label="Proofs expiring soon" value={String(expiring)} sub={`within ${EXPIRING_WINDOW_DAYS} days · reminders on`} tone={expiring ? "warn" : undefined} />
+        <Kpi label="Proofs expiring soon" value={String(expiring)} sub={`within ${EXPIRING_WINDOW_DAYS} days${PLAN_INFO[plan].automaticEmails ? " · reminders e-mailed" : ""}`} tone={expiring ? "warn" : undefined} />
+      </div>
+
+      <div className="table-toolbar">
+        <h3>Subcontractors</h3>
+        <button className="btn btn-secondary btn-small" disabled={!canAdd} title={canAdd ? undefined : "All Basic slots used – upgrade to Pro"} onClick={() => setAdding(true)}>
+          + Add subcontractor
+        </button>
       </div>
 
       <div className="card table-card">
@@ -77,6 +95,7 @@ export function OverviewTab({ views, today, onOpen, onRequest }: Props) {
           </tbody>
         </table>
       </div>
+      {adding && <AddSubDialog onClose={() => setAdding(false)} />}
     </>
   );
 }

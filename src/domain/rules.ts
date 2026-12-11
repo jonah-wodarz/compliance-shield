@@ -1,5 +1,5 @@
-// Business rules: proof status (B-1), payment release (B-2), reminders (C-6).
-import { daysBetween, addDays, toIsoDate } from "./dates";
+// Business rules: proof status (B-1), payment release (B-2). Reminder timing lives in automation.ts.
+import { daysBetween } from "./dates";
 import { PROOF_INFO } from "./proofTypes";
 import { PROOF_TYPES, type AppState, type Proof, type ProofType, type Subcontractor } from "./types";
 
@@ -71,32 +71,3 @@ export function releaseDecision(statuses: Record<ProofType, ProofStatus>): Relea
     taxRisk: !isOk(statuses.taxExemption),
   };
 }
-
-export interface Reminder {
-  subcontractorId: string;
-  proofType: ProofType;
-  /** Reminder stage: 60, 30 or 14 days before expiry. */
-  stage: number;
-  sentOn: string;
-  validUntil: string;
-}
-
-/** Simulated WhatsApp reminders that have gone out by `today` (most recent first). */
-export function remindersSent(subs: Subcontractor[], today: string): Reminder[] {
-  const result: Reminder[] = [];
-  for (const sub of subs) {
-    for (const type of PROOF_TYPES) {
-      const proof = sub.proofs[type];
-      if (!proof) continue;
-      for (const stage of REMINDER_DAYS) {
-        const sentOn = addDays(proof.validUntil, -stage);
-        // Only reminders inside the proof's own lifetime that are due by today.
-        if (daysBetween(sentOn, today) >= 0 && daysBetween(toIsoDate(proof.checkedAt), sentOn) >= 0) {
-          result.push({ subcontractorId: sub.id, proofType: type, stage, sentOn, validUntil: proof.validUntil });
-        }
-      }
-    }
-  }
-  return result.sort((a, b) => b.sentOn.localeCompare(a.sentOn));
-}
-

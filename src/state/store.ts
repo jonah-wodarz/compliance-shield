@@ -3,13 +3,14 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { buildSeed } from "../domain/seed";
 import type { AppState } from "../domain/types";
 
-const STORAGE_KEY = "compliance-shield:v1";
+// v2: plans and e-mail (v0.2.0). Older saved demos are ignored and the seed is loaded instead.
+const STORAGE_KEY = "compliance-shield:v2";
 
 function load(): AppState | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? (JSON.parse(raw) as AppState) : null;
-    return parsed?.version === 1 ? parsed : null;
+    return parsed?.version === 2 ? parsed : null;
   } catch {
     return null;
   }

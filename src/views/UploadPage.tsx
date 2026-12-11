@@ -10,7 +10,7 @@ import { update, useAppState } from "../state/store";
 
 interface Props {
   token: string;
-  /** Shown inside the demo phone: offers a way back to the chat. */
+  /** Shown inside the demo phone: offers a way back to the inbox or home screen. */
   onBack?: () => void;
 }
 
@@ -71,12 +71,14 @@ export function UploadPage({ token, onBack }: Props) {
           <div className="done-icon">✓</div>
           <h2>Thank you, {sub.contactName.split(" ")[0]}!</h2>
           <p>
-            {chosen.length} document{chosen.length === 1 ? " is" : "s are"} being checked now. You will get a WhatsApp message with the
-            result in a few seconds.
+            {chosen.length} document{chosen.length === 1 ? " is" : "s are"} being checked now.{" "}
+            {request.channel === "email"
+              ? "You will get an e-mail with the result in a few seconds."
+              : `${state.company.name} sees the result right away. You can close this page.`}
           </p>
           {onBack && (
-            <button className="btn btn-wa" onClick={onBack}>
-              Back to WhatsApp
+            <button className="btn btn-ok" onClick={onBack}>
+              {request.channel === "email" ? "Back to inbox" : "Close"}
             </button>
           )}
         </div>
@@ -135,7 +137,7 @@ export function UploadPage({ token, onBack }: Props) {
 
         {error && <p className="reason small">{error}</p>}
 
-        <button className="btn btn-wa btn-block" disabled={chosen.length === 0} onClick={submit}>
+        <button className="btn btn-ok btn-block" disabled={chosen.length === 0} onClick={submit}>
           Send {chosen.length || ""} document{chosen.length === 1 ? "" : "s"}
         </button>
         <p className="muted small center">🔒 No account needed · Only shared with {state.company.name}</p>

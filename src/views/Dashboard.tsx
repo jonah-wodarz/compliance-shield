@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { LiveChecks } from "../components/LiveChecks";
 import { proofStatuses, releaseDecision, runningChecks, type ProofStatus, type ReleaseDecision } from "../domain/rules";
-import { PROOF_TYPES, type AppState, type Invoice, type ProofType, type Subcontractor } from "../domain/types";
+import type { Plan } from "../domain/plans";
+import { PROOF_TYPES, type AppState, type Email, type Invoice, type ProofType, type Subcontractor } from "../domain/types";
 import { ActivityTab } from "./ActivityTab";
 import { OverviewTab } from "./OverviewTab";
 import { PaymentsTab } from "./PaymentsTab";
@@ -20,13 +21,17 @@ type Tab = "overview" | "payments" | "activity";
 
 interface Props {
   state: AppState;
+  plan: Plan;
   now: number;
   today: string;
   onRequest: (subId: string) => void;
   onPay: (invoiceId: string, overrideReason?: string) => void;
+  /** Pro: runs the nightly check now and returns the e-mails it sent. */
+  onRunNightly: () => Email[];
+  onOwnerAlerts: (on: boolean) => void;
 }
 
-export function Dashboard({ state, now, today, onRequest, onPay }: Props) {
+export function Dashboard({ state, plan, now, today, onRequest, onPay, onRunNightly, onOwnerAlerts }: Props) {
   const [tab, setTab] = useState<Tab>("overview");
   const [openSub, setOpenSub] = useState<string | null>(null);
 
@@ -60,19 +65,22 @@ export function Dashboard({ state, now, today, onRequest, onPay }: Props) {
           Payments {blockedCount > 0 && <span className="badge">{blockedCount}</span>}
         </TabButton>
         <TabButton id="activity" current={tab} onSelect={setTab}>
-          Activity & reminders
+          {plan === "pro" ? "Activity & automation" : "Activity"}
         </TabButton>
       </nav>
 
       <LiveChecks state={state} now={now} today={today} />
 
-      {tab === "overview" && <OverviewTab views={views} today={today} onOpen={setOpenSub} onRequest={onRequest} />}
+      {tab === "overview" && <OverviewTab views={views} plan={plan} today={today} onOpen={setOpenSub} onRequest={onRequest} />}
       {tab === "payments" && <PaymentsTab views={views} invoices={state.invoices} onPay={onPay} onRequest={onRequest} />}
-      {tab === "activity" && <ActivityTab state={state} now={now} today={today} />}
+      {tab === "activity" && (
+        <ActivityTab state={state} plan={plan} now={now} onRunNightly={onRunNightly} onOwnerAlerts={onOwnerAlerts} />
+      )}
 
       {detail && (
         <SubDetail
           view={detail}
+          plan={plan}
           state={state}
           now={now}
           today={today}

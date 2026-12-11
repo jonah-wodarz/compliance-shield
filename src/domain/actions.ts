@@ -1,10 +1,11 @@
 // State transitions. Each action is a pure function (state, …) → new state.
 import { toIsoDate } from "./dates";
+import { requestEmail, resultEmail } from "./emails";
 import { formatDate, formatEuro } from "./format";
 import { PROOF_INFO } from "./proofTypes";
 import { proofStatuses, releaseDecision, runningChecks } from "./rules";
 import { CHECK_DURATION_MS, simulateCheck } from "./simulation";
-import { PROOF_TYPES, type AppState, type ProofType, type UploadSource } from "./types";
+import { PROOF_TYPES, type AppState, type ProofType, type UploadRequest, type UploadSource } from "./types";
 
 let counter = 0;
 export function newId(prefix: string): string {
@@ -25,32 +26,33 @@ export function typesToRequest(state: AppState, subId: string, now: number): Pro
   return needed.length > 0 ? needed : [...PROOF_TYPES];
 }
 
-/** Owner sends a no-login upload link (C-1, C-3). Returns the new state and the token. */
-export function requestDocuments(state: AppState, subId: string, now: number): { state: AppState; token: string } {
+/**
+ * Owner asks for documents (C-1, C-3). Basic ("link") only creates the link for the owner to pass on (B-7);
+ * Pro ("email") also e-mails it to the subcontractor (D-6). Returns the new state and the token.
+ */
+export function requestDocuments(
+  state: AppState,
+  subId: string,
+  now: number,
+  channel: UploadRequest["channel"],
+): { state: AppState; token: string } {
   const sub = findSub(state, subId);
   const types = typesToRequest(state, subId, now);
   const token = newId("u");
-  const list = types.map((t) => PROOF_INFO[t].document).join(", ");
+  const list = types.map((t) => PROOF_INFO[t].label).join(", ");
+  const emails =
+    channel === "email"
+      ? [...state.emails, { id: newId("e"), at: now, to: "subcontractor" as const, subcontractorId: subId, ...requestEmail(state.company, sub, types), token, automatic: false }]
+      : state.emails;
+  const text =
+    channel === "email" ? `Upload link e-mailed to ${sub.name} (${list})` : `Upload link and QR code created for ${sub.name} (${list})`;
   return {
     token,
     state: {
       ...state,
-      requests: [...state.requests, { token, subcontractorId: subId, proofTypes: types, createdAt: now }],
-      messages: [
-        ...state.messages,
-        {
-          id: newId("m"),
-          subcontractorId: subId,
-          at: now,
-          from: "owner",
-          text: `Hello ${sub.contactName.split(" ")[0]}, ${state.company.name} needs from you: ${list}. Upload them here – takes 1 minute, no account needed:`,
-          token,
-        },
-      ],
-      activity: [
-        ...state.activity,
-        { id: newId("a"), at: now, kind: "request", subcontractorId: subId, text: `Upload link sent to ${sub.name} via WhatsApp (${list})` },
-      ],
+      requests: [...state.requests, { token, subcontractorId: subId, proofTypes: types, channel, createdAt: now }],
+      emails,
+      activity: [...state.activity, { id: newId("a"), at: now, kind: "request", subcontractorId: subId, text }],
     },
   };
 }
@@ -92,12 +94,13 @@ export function submitUpload(state: AppState, token: string, items: UploadItem[]
     };
   });
 
-  // Status after the checks, to tell the subcontractor whether payment is released.
-  const statuses = proofStatuses(updatedSub, today);
-  const decision = releaseDecision(statuses);
-  const replyText = decision.released
-    ? `✅ All documents checked and valid. ${state.company.name} can now release your payment.`
-    : `⚠️ Some documents are still missing or invalid: ${decision.reasons.join("; ")}. Please upload them with the same link.`;
+  // Pro: the subcontractor gets the result by e-mail once the check is done. Basic sends nothing (B-7).
+  const decision = releaseDecision(proofStatuses(updatedSub, today));
+  const result = resultEmail(state.company, sub, decision.released, decision.reasons);
+  const emails =
+    request.channel === "email"
+      ? [...state.emails, { id: newId("e"), at: finishedAt, to: "subcontractor" as const, subcontractorId: sub.id, ...result, token: decision.released ? undefined : token, automatic: true }]
+      : state.emails;
 
   return {
     ...state,
@@ -115,11 +118,7 @@ export function submitUpload(state: AppState, token: string, items: UploadItem[]
       },
       ...checkEntries,
     ],
-    messages: [
-      ...state.messages,
-      { id: newId("m"), subcontractorId: sub.id, at: now, from: "subcontractor", text: `📎 ${items.length} document${items.length === 1 ? "" : "s"} uploaded` },
-      { id: newId("m"), subcontractorId: sub.id, at: finishedAt, from: "owner", text: replyText, token: decision.released ? undefined : token },
-    ],
+    emails,
   };
 }
 
@@ -145,6 +144,19 @@ export function payInvoice(state: AppState, invoiceId: string, now: number, over
     activity: [
       ...state.activity,
       { id: newId("a"), at: now, kind: decision.released ? "payment" : "override", subcontractorId: sub.id, text },
+    ],
+  };
+}
+
+/** Pro: the owner opts in to (or out of) warning e-mails about overdue documents (B-10). Logged like every setting change. */
+export function setOwnerAlerts(state: AppState, on: boolean, now: number): AppState {
+  if (state.settings.ownerAlerts === on) return state;
+  return {
+    ...state,
+    settings: { ...state.settings, ownerAlerts: on },
+    activity: [
+      ...state.activity,
+      { id: newId("a"), at: now, kind: "email", text: on ? "Warning e-mails to the owner switched on" : "Warning e-mails to the owner switched off" },
     ],
   };
 }

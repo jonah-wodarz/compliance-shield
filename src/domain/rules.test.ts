@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween } from "./dates";
-import { proofStatus, proofStatuses, releaseDecision, remindersSent } from "./rules";
+import { proofStatus, proofStatuses, releaseDecision } from "./rules";
 import type { Proof, Subcontractor } from "./types";
 
 const TODAY = "2026-12-09";
@@ -29,7 +29,7 @@ describe("proofStatus (B-1)", () => {
 });
 
 describe("releaseDecision (B-2)", () => {
-  const sub = (proofs: Subcontractor["proofs"]): Subcontractor => ({ id: "s", name: "S", trade: "", contactName: "", proofs });
+  const sub = (proofs: Subcontractor["proofs"]): Subcontractor => ({ id: "s", name: "S", trade: "", contactName: "", email: "", proofs });
   const valid = (type: Proof["type"]): Proof => ({ ...proof(addDays(TODAY, 200)), type });
 
   it("releases when all four proofs are valid or expiring", () => {
@@ -59,19 +59,5 @@ describe("releaseDecision (B-2)", () => {
     const s = sub({ taxExemption: valid("taxExemption"), socialSecurity: valid("socialSecurity"), accidentInsurance: valid("accidentInsurance") });
     const d = releaseDecision(proofStatuses(s, TODAY));
     expect(d).toEqual({ released: false, reasons: ["Minimum wage: missing"], taxRisk: false });
-  });
-});
-
-describe("remindersSent (C-6)", () => {
-  it("lists the 60/30/14-day reminders that are due, newest first", () => {
-    const s: Subcontractor = { id: "s", name: "S", trade: "", contactName: "", proofs: { taxExemption: proof(addDays(TODAY, 12)) } };
-    const r = remindersSent([s], TODAY);
-    expect(r.map((x) => x.stage)).toEqual([14, 30, 60]);
-    expect(r[0].sentOn).toBe(addDays(TODAY, -2));
-  });
-
-  it("skips reminders dated before the proof was checked", () => {
-    const s: Subcontractor = { id: "s", name: "S", trade: "", contactName: "", proofs: { taxExemption: proof(addDays(TODAY, 12), 10) } };
-    expect(remindersSent([s], TODAY).map((x) => x.stage)).toEqual([14]);
   });
 });

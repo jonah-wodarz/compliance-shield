@@ -11,5 +11,5 @@ export function App() {
       </div>
     );
   }
-  return <DemoView />;
+  return <DemoView plan={route.plan} />;
 }

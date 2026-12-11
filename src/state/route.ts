@@ -1,11 +1,13 @@
-// Minimal hash router: "#/" (demo view) and "#/upload/<token>" (standalone upload page).
+// Minimal hash router: "#/basic" and "#/pro" (demo view per plan, D-5) and "#/upload/<token>" (standalone upload page).
 import { useEffect, useState } from "react";
+import type { Plan } from "../domain/plans";
 
-export type Route = { name: "demo" } | { name: "upload"; token: string };
+export type Route = { name: "demo"; plan: Plan } | { name: "upload"; token: string };
 
 export function parseRoute(hash: string): Route {
-  const match = hash.match(/^#\/upload\/([\w-]+)/);
-  return match ? { name: "upload", token: match[1] } : { name: "demo" };
+  const upload = hash.match(/^#\/upload\/([\w-]+)/);
+  if (upload) return { name: "upload", token: upload[1] };
+  return { name: "demo", plan: hash.startsWith("#/pro") ? "pro" : "basic" };
 }
 
 export function useRoute(): Route {
@@ -16,6 +18,10 @@ export function useRoute(): Route {
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
   return route;
+}
+
+export function planHash(plan: Plan): string {
+  return `#/${plan}`;
 }
 
 /** Absolute link to the upload page for a token (works on GitHub Pages and locally). */

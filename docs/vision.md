@@ -31,6 +31,6 @@ Status: settled (2026-12-09)
 
 - Real AI/OCR reading of documents – no budget (V-6), simulation is enough (V-3).
 - A real query to the federal tax office (BZSt) – no public API is known to us; simulated instead.
-- The real WhatsApp Business API – needs Meta verification and costs money.
+- Really sending e-mails (Pro) – simulated in the demo like the rest of messaging (D-1, D-6).
 - Actually stopping bank transfers – needs a banking/accounting integration far beyond a prototype.
 - User accounts and login.

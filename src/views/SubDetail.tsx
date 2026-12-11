@@ -1,12 +1,14 @@
 import { toIsoDate } from "../domain/dates";
 import { formatDate, formatDateTime } from "../domain/format";
 import { PROOF_INFO } from "../domain/proofTypes";
+import type { Plan } from "../domain/plans";
 import { PROOF_TYPES, type AppState } from "../domain/types";
 import { ProofChip, ReleasePill } from "../components/Status";
 import type { SubView } from "./Dashboard";
 
 interface Props {
   view: SubView;
+  plan: Plan;
   state: AppState;
   now: number;
   today: string;
@@ -14,9 +16,9 @@ interface Props {
   onRequest: () => void;
 }
 
-export function SubDetail({ view, state, now, today, onClose, onRequest }: Props) {
+export function SubDetail({ view, plan, state, now, today, onClose, onRequest }: Props) {
   const { sub, statuses, decision } = view;
-  const history = state.activity.filter((a) => a.subcontractorId === sub.id && a.at <= now).sort((a, b) => b.at - a.at);
+  const history = state.activity.filter((a) => a.subcontractorId === sub.id && a.at <= now && (plan === "pro" || a.kind !== "email")).sort((a, b) => b.at - a.at);
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
@@ -25,7 +27,7 @@ export function SubDetail({ view, state, now, today, onClose, onRequest }: Props
           <div>
             <h2>{sub.name}</h2>
             <div className="muted">
-              {sub.trade} · Contact: {sub.contactName}
+              {sub.trade} · Contact: {sub.contactName} · {sub.email}
             </div>
           </div>
           <button className="btn btn-ghost" onClick={onClose} aria-label="Close">
@@ -69,7 +71,7 @@ export function SubDetail({ view, state, now, today, onClose, onRequest }: Props
         </div>
 
         <button className="btn btn-primary" onClick={onRequest}>
-          Request documents via WhatsApp
+          {plan === "pro" ? "Request documents by e-mail" : "Create upload link & QR code"}
         </button>
 
         <h3>History</h3>

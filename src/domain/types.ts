@@ -25,6 +25,7 @@ export interface Subcontractor {
   name: string;
   trade: string;
   contactName: string;
+  email: string;
   proofs: Partial<Record<ProofType, Proof>>;
 }
 
@@ -39,7 +40,7 @@ export interface Invoice {
   overrideReason?: string;
 }
 
-export type ActivityKind = "check" | "request" | "upload" | "payment" | "override";
+export type ActivityKind = "check" | "request" | "upload" | "payment" | "override" | "email";
 
 export interface ActivityEntry {
   id: string;
@@ -54,6 +55,8 @@ export interface UploadRequest {
   token: string;
   subcontractorId: string;
   proofTypes: ProofType[];
+  /** "link": Basic, the owner passes the link on himself (B-7). "email": Pro, sent by e-mail (B-8). */
+  channel: "link" | "email";
   createdAt: number;
   submittedAt?: number;
 }
@@ -71,23 +74,40 @@ export interface CheckRun {
   officialCheck: "confirmed" | "notApplicable";
 }
 
-export interface PhoneMessage {
-  id: string;
+/** Why an automatic e-mail went out; used so each reminder is sent only once (B-8). */
+export interface EmailTopic {
   subcontractorId: string;
+  proofType: ProofType;
+  kind: "expiring" | "overdue";
+  /** Reminder stage for "expiring": 60, 30 or 14 days before expiry. */
+  stage?: number;
+}
+
+/** A simulated e-mail (Pro only, D-6). Nothing is really sent. */
+export interface Email {
+  id: string;
   at: number;
-  from: "owner" | "subcontractor";
-  text: string;
-  /** Upload token, if the message carries an upload link. */
+  to: "subcontractor" | "owner";
+  /** Recipient subcontractor, for e-mails to a subcontractor. */
+  subcontractorId?: string;
+  subject: string;
+  body: string;
+  /** Upload token, if the e-mail carries an upload link. */
   token?: string;
+  /** Sent by the nightly check rather than by the owner. */
+  automatic: boolean;
+  topics?: EmailTopic[];
 }
 
 export interface AppState {
-  version: 1;
-  company: { name: string; owner: string };
+  version: 2;
+  company: { name: string; owner: string; email: string };
+  /** Pro: the owner's opt-in warning e-mail (B-10). Off by default. */
+  settings: { ownerAlerts: boolean };
   subcontractors: Subcontractor[];
   invoices: Invoice[];
   activity: ActivityEntry[];
   requests: UploadRequest[];
   checks: CheckRun[];
-  messages: PhoneMessage[];
+  emails: Email[];
 }
